@@ -5,29 +5,32 @@ import { Task, CreateTaskRequest } from './types';
 import { CreateTaskModal } from './CreateTaskModal';
 import { TaskCard } from './TaskCard';
 
-const API_BASE = '/api';
+const API_BASE = 'http://localhost:8080';
 
 export default function TaskManager() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const fetchTasks = async () => {
+  const fetchTasks = async ({ initialLoad = false } = {}) => {
+    if (initialLoad) setLoadError(false);
     try {
       const response = await fetch(`${API_BASE}/tasks`);
-      if (response.ok) {
-        const data = await response.json();
-        setTasks(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch tasks:', error);
+      if (!response.ok) throw new Error(`${response.status}`);
+      const data = await response.json();
+      setTasks(data);
+    } catch (err) {
+      console.error('Failed to fetch tasks:', err);
+      if (initialLoad) setLoadError(true);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTasks();
+    fetchTasks({ initialLoad: true });
   }, []);
 
   const createTask = async (taskData: CreateTaskRequest) => {
@@ -37,12 +40,13 @@ export default function TaskManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(taskData),
       });
-      if (response.ok) {
-        fetchTasks();
-        setShowCreateModal(false);
-      }
-    } catch (error) {
-      console.error('Failed to create task:', error);
+      if (!response.ok) throw new Error(`${response.status}`);
+      setActionError(null);
+      fetchTasks();
+      setShowCreateModal(false);
+    } catch (err) {
+      console.error('Failed to create task:', err);
+      setActionError('Failed to create task. Please try again.');
     }
   };
 
@@ -53,11 +57,12 @@ export default function TaskManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
-      if (response.ok) {
-        fetchTasks();
-      }
-    } catch (error) {
-      console.error('Failed to update task:', error);
+      if (!response.ok) throw new Error(`${response.status}`);
+      setActionError(null);
+      fetchTasks();
+    } catch (err) {
+      console.error('Failed to update task:', err);
+      setActionError('Failed to update task status. Please try again.');
     }
   };
 
@@ -67,13 +72,22 @@ export default function TaskManager() {
       const response = await fetch(`${API_BASE}/tasks/${id}`, {
         method: 'DELETE',
       });
-      if (response.ok) {
-        fetchTasks();
-      }
-    } catch (error) {
-      console.error('Failed to delete task:', error);
+      if (!response.ok) throw new Error(`${response.status}`);
+      setActionError(null);
+      fetchTasks();
+    } catch (err) {
+      console.error('Failed to delete task:', err);
+      setActionError('Failed to delete task. Please try again.');
     }
   };
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-error">Failed to load tasks. Please try again later.</p>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -86,6 +100,12 @@ export default function TaskManager() {
   return (
     <div className="min-h-screen bg-base-200">
       <div className="container mx-auto px-4 py-8">
+        {actionError && (
+          <div role="alert" className="alert alert-error mb-6">
+            <span>{actionError}</span>
+          </div>
+        )}
+
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-base-content">Task Management</h1>
           <button
@@ -113,7 +133,6 @@ export default function TaskManager() {
           </div>
         )}
 
-        {/* Create Task Modal */}
         {showCreateModal && (
           <CreateTaskModal
             onSubmit={createTask}
