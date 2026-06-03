@@ -16,7 +16,7 @@ export function CreateTaskModal({ onSubmit, onCancel }: CreateTaskModalProps) {
     dueDateTime: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit: React.SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
     onSubmit(formData);
   };

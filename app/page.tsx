@@ -7,6 +7,12 @@ import { TaskCard } from './TaskCard';
 
 const API_BASE = 'http://localhost:8080';
 
+async function getTasks() {
+  const response = await fetch(`${API_BASE}/tasks`);
+  if (!response.ok) throw new Error(`${response.status}`);
+  return response.json() as Promise<Task[]>;
+}
+
 export default function TaskManager() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -14,23 +20,30 @@ export default function TaskManager() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const fetchTasks = async ({ initialLoad = false } = {}) => {
-    if (initialLoad) setLoadError(false);
+  const refreshTasks = async () => {
     try {
-      const response = await fetch(`${API_BASE}/tasks`);
-      if (!response.ok) throw new Error(`${response.status}`);
-      const data = await response.json();
+      const data = await getTasks();
       setTasks(data);
     } catch (err) {
       console.error('Failed to fetch tasks:', err);
-      if (initialLoad) setLoadError(true);
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTasks({ initialLoad: true });
+    const loadTasks = async () => {
+      try {
+        const data = await getTasks();
+        setTasks(data);
+        setLoadError(false);
+      } catch (err) {
+        console.error('Failed to fetch tasks:', err);
+        setLoadError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void loadTasks();
   }, []);
 
   const createTask = async (taskData: CreateTaskRequest) => {
@@ -42,7 +55,7 @@ export default function TaskManager() {
       });
       if (!response.ok) throw new Error(`${response.status}`);
       setActionError(null);
-      fetchTasks();
+      void refreshTasks();
       setShowCreateModal(false);
     } catch (err) {
       console.error('Failed to create task:', err);
@@ -59,7 +72,7 @@ export default function TaskManager() {
       });
       if (!response.ok) throw new Error(`${response.status}`);
       setActionError(null);
-      fetchTasks();
+      void refreshTasks();
     } catch (err) {
       console.error('Failed to update task:', err);
       setActionError('Failed to update task status. Please try again.');
@@ -74,7 +87,7 @@ export default function TaskManager() {
       });
       if (!response.ok) throw new Error(`${response.status}`);
       setActionError(null);
-      fetchTasks();
+      void refreshTasks();
     } catch (err) {
       console.error('Failed to delete task:', err);
       setActionError('Failed to delete task. Please try again.');
