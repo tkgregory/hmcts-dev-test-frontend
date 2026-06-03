@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TaskManager from '../app/page'
 import { Task } from '../app/types'
@@ -41,9 +41,11 @@ describe('TaskManager', () => {
       .mockImplementationOnce(() => fetchFail()),
     )
 
-    render(<TaskManager />)
+    const { container } = render(<TaskManager />)
     await userEvent.click(await screen.findByRole('button', { name: 'Create Task' }))
-    fireEvent.submit(document.querySelector('form')!)
+    await userEvent.type(screen.getByPlaceholderText('Enter task title'), 'New task')
+    await userEvent.type(container.querySelector('input[type="datetime-local"]')!, '2026-05-01T10:00')
+    await userEvent.click(container.querySelector('button[type="submit"]')!)
 
     expect(await screen.findByText(/failed to create task/i)).toBeDefined()
   })
@@ -75,17 +77,18 @@ describe('TaskManager', () => {
 
   it('keeps the task list visible when a background refresh fails after a successful delete', async () => {
     vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
-    vi.stubGlobal('fetch', vi.fn()
+    const fetchMock = vi.fn()
       .mockImplementationOnce(() => fetchOk(mockTasks)) // initial load
       .mockImplementationOnce(() => fetchOk([])) // delete succeeds
-      .mockImplementationOnce(() => fetchFail()), // background refresh fails
-    )
+      .mockImplementationOnce(() => fetchFail()) // background refresh fails
+
+    vi.stubGlobal('fetch', fetchMock)
 
     render(<TaskManager />)
     await userEvent.click(await screen.findByTitle('Delete task'))
 
     // Should not show the full-page load error
-    await new Promise((r) => setTimeout(r, 50))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
     expect(screen.queryByText(/failed to load tasks/i)).toBeNull()
   })
 })
